@@ -121,8 +121,15 @@ if ($MRTG_lib::OS eq 'UNIX') {
                        if defined $main::Cleanfile2;
                    unlink ${main::Cleanfile3}
                        if defined $main::Cleanfile3;
-                   warn "$NOW: Shutting down on SIG $_[0]\n";
-                   exit 0;
+                   # SIGTERM is how a service manager stops the daemon, so
+                   # that is a clean exit. Anything else, or a TERM during a
+                   # one-shot run, still aborts the run and reports failure.
+                   if ($_[0] eq 'TERM' and $main::RunningAsDaemon) {
+                       warn "$NOW: Shutting down on SIG $_[0]\n";
+                       exit 0;
+                   }
+                   warn "$NOW: ERROR: Bailout after SIG $_[0]\n";
+                   exit 1;
                 };
   $SIG{HUP} = sub {
                    unlink ${main::Cleanfile} 
@@ -393,6 +400,7 @@ sub main {
     my $curent_time;
     my $sleep_time;
     if (defined $opts{"daemon"}) { $cfg{'runasdaemon'} = "yes"; }
+    $main::RunningAsDaemon = (defined $cfg{'runasdaemon'} and $cfg{'runasdaemon'} =~ /y/i) ? 1 : 0;
     &demonize_me($pidfile,$cfgfile) if defined $cfg{'runasdaemon'}  and $cfg{'runasdaemon'} =~ /y/i  and $MRTG_lib::OS ne 'VMS'
     	and not (defined $cfg{'nodetach'} and $cfg{'nodetach'} =~ /y/i);
     # auto restart on die if running as demon
